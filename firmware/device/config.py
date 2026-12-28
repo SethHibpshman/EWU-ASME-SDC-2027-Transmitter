@@ -45,7 +45,17 @@ BUTTON_PINS = (11, 12, 13, 14, 15, 16, 17, 18)
 PIN_LED = 38
 
 # CALIBRATION ###########################
-#Calibrate all ADC and voltage divider
+# Raw joystick readings, from tools/calibrate_joysticks.py. Order: lx, ly, rx, ry
+JOY_LOW = (488, 498, 512, 521)
+JOY_CENTER = (24413, 24906, 25638, 26084)   # Sticks released, radio on
+JOY_HIGH = (60947, 60921, 60958, 60874)
+JOY_DEADZONE = 2000        # Raw counts around center that still read as centered
+# TODO: calibrate the pots and voltage divider
 
 # LINK (ESP-NOW) ########################
-#Setup for ESP-NOW stuff
+PEER_MAC = b'\x9c\x13\x9e\xac\x45\xf8'   # Robot (test device for now)
+WIFI_CHANNEL = 3           # Both ends must match. Avoid 1, 6 and 11, routers there cause 50 ms delays
+RADIO_RATE = 0x0B          # 6 Mbps. Default is 1 Mbps, faster packets spend less time in the air
+SEND_PERIOD_MS = 10        # Controls sent every 10 ms (100 Hz)
+SEND_TIMEOUT_MS = 50       # Stop waiting for the radio to finish a packet after this long
+LINK_TIMEOUT_MS = 250      # No packets for this long = link lost

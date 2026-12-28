@@ -160,16 +160,6 @@ class IP5306:
         v = self.get("light_load")
         return None if v is None else v == 1
 
-    def button_event(self):
-        """Returns 'short', 'long', 'double' or None, and clears the flag."""
-        for name, event in (("double_pressed", "double"),
-                            ("long_pressed", "long"),
-                            ("short_pressed", "short")):
-            if self.get(name) == 1:
-                self.set(name, 1)             # writing 1 clears the flag
-                return event
-        return None
-
     def wake(self):
         """Hold KEY low for 500 ms through Q1 to wake I2C (it sleeps in standby)."""
         if self.key is None:

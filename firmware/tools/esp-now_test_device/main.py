@@ -1,7 +1,8 @@
 """
 ESP-NOW Test Device
 =================================
-A simple device with a screen to test the ESP-NOW protocol.
+A simple device with a screen to test the ESP-NOW protocol. Stands in for
+the robot: shows the remote's inputs live and answers with telemetry.
 
 Hardware:
     - ESP32-S3-DevKitC-1 N16R8 microcontroller (MicroPython)
@@ -14,41 +15,16 @@ Author: Seth Hibpshman
 License: GNU GPL v3
 """
 
-from machine import Pin, I2C, PWM, ADC
-from time import sleep, ticks_ms, ticks_diff
-import config
-import ssd1306
-import gfx
+from time import sleep
 import display
-import inputs
-import power
+import link
 
-
-def input_update():
-    for i, btn in enumerate(inputs.buttons):
-        inputs.btn_vals[i] = btn.value()
-    for i, pot in enumerate(inputs.pots):
-        inputs.pot_vals[i] = pot.read_u16()
-    for i, joy in enumerate(inputs.joys):
-        inputs.joy_vals[i] = joy.read_u16()
-    power.fuel_val = power.fuel.read_u16()
-
-# INITIALIZATION ########################
-
-
-# TEST CODE BELOW #######################
+# MAIN LOOP #############################
+# Receiving and answering happens by itself in link.py
 while True:
+    link.fail_safe()
     display.oled.fill(0)
     display.draw_inputs_screen()
-    display.oled.show()
+    display.show()
 
-    sleep(0.05)
-
-    # input_update()
-    # draw_centered('Hello World!',64,10)
-    # display.led.value(1)
-    # print(inputs.btn_vals)
-    # print(inputs.pot_vals)
-    # print(inputs.joy_vals)
-    # print(f'Battery Voltage: {power.batt_voltage()} which is {power.batt_percent()}%.')
-    # print(ip)
+    sleep(0.01)

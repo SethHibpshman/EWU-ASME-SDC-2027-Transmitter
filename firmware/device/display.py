@@ -12,6 +12,7 @@ from config import OLED_W, OLED_H, i2c, PIN_LED
 import ssd1306
 import gfx
 import power
+import link
 
 # INITIALIZATION ########################
 # LED
@@ -21,6 +22,16 @@ oled     = ssd1306.SSD1306_I2C(OLED_W, OLED_H, i2c)
 oled_gfx = gfx.GFX(OLED_W, OLED_H, oled.pixel, oled.hline, oled.vline)
 
 # FUNCTIONS #############################
+def show():
+    """Same as oled.show(), but sent in 8 small pieces. A full screen blocks
+    everything for about 25 ms, this lets the link run between pieces."""
+    for cmd in (ssd1306.SET_COL_ADDR, 0, OLED_W - 1,
+                ssd1306.SET_PAGE_ADDR, 0, oled.pages - 1):
+        oled.write_cmd(cmd)
+    buffer = memoryview(oled.buffer)
+    for i in range(0, len(buffer), OLED_W):
+        oled.write_data(buffer[i:i + OLED_W])
+
 def draw_centered(text, center_x, y):
     width = len(text) * 8
     x = center_x - (width // 2)
@@ -61,6 +72,15 @@ def draw_battery_screen(ip):
         state = "ON BATTERY"
     oled.text(state, 0, 20)
 
+def draw_link_screen():
+    if link.is_connected():
+        oled.text("CONNECTED", 0, 0)
+        oled.text(f"Delay {link.round_trip_ms:.1f} ms", 0, 20)
+        oled.text(f"Signal {link.robot_rssi} dBm", 0, 30)
+        oled.text(f"Lost {link.packets_lost}", 0, 40)
+    else:
+        oled.text("NO LINK", 0, 0)
+
 import math
 import inputs
 
@@ -69,8 +89,8 @@ def draw_inputs_screen():
     of circles (filled = pressed), sticks as boxes with a moving dot.
     Reads fresh values from inputs.py. Does not clear or show the screen."""
 
-    # Read fresh values (raw 0 to 65535 -> usable ranges)
-    axes = [(j.read_u16() - 32768) / 32768 for j in inputs.joys]   # lx, ly, rx, ry: -1 to 1
+    # Read fresh values (0 to 65535 -> usable ranges)
+    axes = [(inputs.read_joy(i) - 32768) / 32768 for i in range(4)]   # lx, ly, rx, ry: -1 to 1
     pots = [p.read_u16() / 65535 for p in inputs.pots]             # 0 to 1
     btns = [b.value() == 0 for b in inputs.buttons]                # True = pressed (active low)
 

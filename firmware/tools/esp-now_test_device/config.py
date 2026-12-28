@@ -1,7 +1,7 @@
 """
 config.py
 =========
-Every pin number, address, and tuning constant for the transmitter.
+Every pin number, address, and tuning constant for the ESP-NOW test device.
 No other file should contain a raw pin number. If the hardware changes,
 this is the only file that changes.
 
@@ -24,4 +24,7 @@ OLED_W = 128
 OLED_H = 64
 
 # LINK (ESP-NOW) ########################
-#Setup for ESP-NOW stuff
+PEER_MAC = b'\x9c\x13\x9e\xac\x52\xd0'   # Transmitter
+WIFI_CHANNEL = 3           # Both ends must match. Avoid 1, 6 and 11, routers there cause 50 ms delays
+RADIO_RATE = 0x0B          # 6 Mbps. Default is 1 Mbps, faster packets spend less time in the air
+LINK_TIMEOUT_MS = 250      # No packets for this long = link lost

@@ -1,13 +1,12 @@
 """
 display.py
 =========
-Handling user feedback, including the OLED and the LED.
+Handling user feedback, through the OLED.
 
 Author: Seth Hibpshman
 License: GNU GPL v3
 """
 
-from machine import Pin
 from config import OLED_W, OLED_H, i2c
 import ssd1306
 import gfx
@@ -18,6 +17,16 @@ oled     = ssd1306.SSD1306_I2C(OLED_W, OLED_H, i2c)
 oled_gfx = gfx.GFX(OLED_W, OLED_H, oled.pixel, oled.hline, oled.vline)
 
 # FUNCTIONS #############################
+def show():
+    """Same as oled.show(), but sent in 8 small pieces. A full screen blocks
+    everything for about 25 ms, this lets the link run between pieces."""
+    for cmd in (ssd1306.SET_COL_ADDR, 0, OLED_W - 1,
+                ssd1306.SET_PAGE_ADDR, 0, oled.pages - 1):
+        oled.write_cmd(cmd)
+    buffer = memoryview(oled.buffer)
+    for i in range(0, len(buffer), OLED_W):
+        oled.write_data(buffer[i:i + OLED_W])
+
 def draw_centered(text, center_x, y):
     width = len(text) * 8
     x = center_x - (width // 2)
@@ -27,17 +36,17 @@ def draw_right_aligned(text, right_x, y):
     oled.text(text, right_x - len(text)*8, y)
 
 import math
-import inputs
+import link
 
 def draw_inputs_screen():
-    """Draw every input: pots as 270-degree gauges, buttons as two diamonds
-    of circles (filled = pressed), sticks as boxes with a moving dot.
-    Reads fresh values from inputs.py. Does not clear or show the screen."""
+    """Draw the remote's inputs, received over ESP-NOW: pots as 270-degree
+    gauges, buttons as two diamonds of circles (filled = pressed), sticks as boxes with a moving dot.
+    Reads the latest values from link.py. Does not clear or show the screen."""
 
-    # Read fresh values (raw 0 to 65535 -> usable ranges)
-    axes = [(j.read_u16() - 32768) / 32768 for j in inputs.joys]   # lx, ly, rx, ry: -1 to 1
-    pots = [p.read_u16() / 65535 for p in inputs.pots]             # 0 to 1
-    btns = [b.value() == 0 for b in inputs.buttons]                # True = pressed (active low)
+    # Latest received values (raw 0 to 65535 -> usable ranges)
+    axes = [(j - 32768) / 32768 for j in link.joy_vals]      # lx, ly, rx, ry: -1 to 1
+    pots = [p / 65535 for p in link.pot_vals]                # 0 to 1
+    btns = [link.btn_bits >> i & 1 == 1 for i in range(8)]    # True = pressed
 
     def gauge(cx, cy, r, value):
         # Arc from 135 deg (bottom-left) sweeping 270 deg to bottom-right
@@ -83,3 +92,11 @@ def draw_inputs_screen():
     # Bottom row: joysticks
     stick(6, 32, 30, axes[0], axes[1])
     stick(92, 32, 30, axes[2], axes[3])
+
+    # Bottom center: link status
+    if link.is_connected():
+        draw_centered("ESPNOW", 64, 34)
+        draw_centered(f"{link.rssi}dB", 64, 46)
+    else:
+        draw_centered("NO", 64, 34)
+        draw_centered("LINK", 64, 46)
