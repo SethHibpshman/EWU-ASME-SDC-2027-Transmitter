@@ -89,4 +89,10 @@ def is_connected():
     """True if the robot has answered recently."""
     return last_rx_ms is not None and ticks_diff(ticks_ms(), last_rx_ms) < LINK_TIMEOUT_MS
 
+def signal_bars():
+    """Signal strength as 0 to 4 bars."""
+    if not is_connected():
+        return 0
+    return 1 + sum(robot_rssi > level for level in (-80, -70, -60))
+
 radio.irq(receive_telemetry)

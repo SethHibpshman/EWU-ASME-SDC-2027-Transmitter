@@ -15,17 +15,50 @@ import config
 
 # FUEL GAUGE ############################
 fuel = ADC(Pin(config.PIN_BATT), atten=ADC.ATTN_11DB)   # Setting up an ADC class for each pot and putting it in a list
-fuel_val = fuel.read_u16()                       # 0 to 65535
-DIVIDER = 2.0                                    # (R1 + R2) / R2
+fuel_uv = sum(fuel.read_uv() for _ in range(64)) / 64   # Average voltage on the pin, in uV
+
+def fuel_update():
+    """Mix one new reading into the average. Single readings jump by about
+    0.1 V. Called every 10 ms, so the average covers the last few seconds."""
+    global fuel_uv
+    fuel_uv += (fuel.read_uv() - fuel_uv) / 256
 
 def batt_voltage():
-    return round(fuel.read_uv() / 1000000 * DIVIDER, 2) # Convert uV to V, and undo the divider in software.
-# Ideas to make this an average ^? To remove jittery results.
+    return round(fuel_uv / 1000000 * config.BATT_DIVIDER, 2) # Convert uV to V, and undo the divider in software.
 
 def batt_percent():
+    """Look up the voltage in BATT_CURVE, with a straight line between points."""
     v = batt_voltage()
-    percent = (v - config.V_EMPTY) / (config.V_FULL - config.V_EMPTY) * 100
-    return max(0, min(100, int(round(percent, 0))))
+    v_low, percent_low = config.BATT_CURVE[0]
+    if v <= v_low:
+        return percent_low
+    for v_high, percent_high in config.BATT_CURVE[1:]:
+        if v < v_high:
+            return round(percent_low + (v - v_low) / (v_high - v_low) * (percent_high - percent_low))
+        v_low, percent_low = v_high, percent_high
+    return 100
+
+batt_state = "UNKNOWN"     # What the battery is doing, for the screens
+batt_low = False           # True = time to charge
+
+def batt_update(ip):
+    """Refresh batt_state and batt_low. Call this every loop."""
+    global batt_state, batt_low
+    charging = ip.is_charging()
+    full = ip.is_full()
+    if charging is None:
+        batt_state = "UNKNOWN"
+    elif charging or full:
+        batt_state = "FULL" if full else "CHARGING"
+    else:
+        batt_state = "ON BATTERY"
+
+    if batt_state in ("FULL", "CHARGING"):
+        batt_low = False
+    elif batt_percent() <= config.BATT_LOW:
+        batt_low = True
+    elif batt_percent() >= config.BATT_LOW + 5:   # A little higher, so it can't flicker on and off
+        batt_low = False
 
 # IP5306-I2C ############################
 CHARGE_CURRENT = 0x0A   # 1.05 A (I = 0.05 + 0.1 * value), USB side
@@ -87,18 +120,24 @@ class IP5306:
     # LOW LEVEL: WHOLE REGISTERS ##########
     def read_reg(self, reg):
         """Read one register (all 8 bits). None if the chip doesn't answer."""
+        config.set_i2c_freq(config.IP5306_FREQ)
         try:
             return self.i2c.readfrom_mem(self.addr, reg, 1)[0]
         except OSError:
             return None
+        finally:
+            config.set_i2c_freq(config.I2C_FREQ)     # Back to full speed for the OLED
 
     def write_reg(self, reg, value):
         """Write one register (all 8 bits). True if it worked."""
+        config.set_i2c_freq(config.IP5306_FREQ)
         try:
             self.i2c.writeto_mem(self.addr, reg, bytes([value]))
             return True
         except OSError:
             return False
+        finally:
+            config.set_i2c_freq(config.I2C_FREQ)     # Back to full speed for the OLED
 
     def update_bits(self, reg, mask, value):
         """Change only the bits in mask, leave the rest untouched. True if it worked."""

@@ -67,9 +67,12 @@ def receive_controls(radio):
         joy_vals = (lx, ly, rx, ry)
         pot_vals = (pot_1, pot_2)
 
-        # Skipped sequence numbers are lost packets. After a dropout or
-        # a transmitter restart the count picks up fresh.
-        if is_connected():
+        # Skipped sequence numbers are lost packets. A dropout isn't counted.
+        # After a transmitter restart the sequence is back at the start, so
+        # the lost count starts over too.
+        if last_sequence is None or (not is_connected() and sequence < last_sequence):
+            packets_lost = 0
+        elif is_connected():
             packets_lost = (packets_lost + ((sequence - last_sequence - 1) & 0xFFFF)) & 0xFFFF
         last_sequence = sequence
         last_rx_ms = ticks_ms()
